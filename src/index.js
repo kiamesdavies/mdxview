@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
@@ -38,32 +40,65 @@ export async function createMdxViewServer(options = {}) {
 
   const ctx = resolveTarget(targets || target, root, { mdxOnly, recursive });
 
-  const server = await createServer({
-    configFile: false,
-    root: APP_ROOT,
-    logLevel,
-    resolve: {
-      dedupe: ['react', 'react-dom'],
-    },
-    esbuild: {
-      jsx: 'automatic',
-      jsxImportSource: 'react',
-    },
-    optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'beautiful-mermaid', 'mermaid', 'highlight.js/lib/core'],
-    },
-    server: {
-      host,
-      port,
-      strictPort: false,
-      fs: {
-        allow: [PACKAGE_ROOT, ctx.rootDir],
-      },
-    },
-    plugins: [createMdxViewPlugin(ctx)],
-  });
+  // Give each server instance its own Vite cache directory so concurrent
+  // mdxview processes never race on a shared node_modules/.vite/deps folder
+  // and browsers never mix stale immutable-cached React chunks across restarts.
+  const cacheDir = mkdtempSync(join(tmpdir(), 'mdxview-vite-'));
+  let cacheCleaned = false;
+  const cleanupCacheDir = () => {
+    if (cacheCleaned) return;
+    cacheCleaned = true;
+    try {
+      rmSync(cacheDir, { recursive: true, force: true });
+    } catch {
+      // Best-effort cleanup of temp cache directory
+    }
+  };
+  process.once('exit', cleanupCacheDir);
 
-  await server.listen();
+  let server;
+  try {
+    server = await createServer({
+      configFile: false,
+      root: APP_ROOT,
+      cacheDir,
+      logLevel,
+      resolve: {
+        dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+      },
+      esbuild: {
+        jsx: 'automatic',
+        jsxImportSource: 'react',
+      },
+      optimizeDeps: {
+        include: [
+          'react',
+          'react-dom',
+          'react-dom/client',
+          'react/jsx-runtime',
+          'react/jsx-dev-runtime',
+          'beautiful-mermaid',
+          'mermaid',
+          'highlight.js/lib/core',
+        ],
+      },
+      server: {
+        host,
+        port,
+        strictPort: false,
+        fs: {
+          allow: [PACKAGE_ROOT, ctx.rootDir, cacheDir],
+        },
+      },
+      plugins: [createMdxViewPlugin(ctx)],
+    });
+
+    await server.listen();
+  } catch (err) {
+    process.off('exit', cleanupCacheDir);
+    cleanupCacheDir();
+    throw err;
+  }
 
   const addr = server.httpServer?.address();
   const actualPort = typeof addr === 'object' && addr ? addr.port : port;
@@ -86,7 +121,12 @@ export async function createMdxViewServer(options = {}) {
     mdxOnly: ctx.mdxOnly,
     recursive: ctx.recursive,
     async close() {
-      await server.close();
+      try {
+        await server.close();
+      } finally {
+        process.off('exit', cleanupCacheDir);
+        cleanupCacheDir();
+      }
     },
   };
 }
