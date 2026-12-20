@@ -5,35 +5,49 @@
 [![MDX v3](https://img.shields.io/badge/MDX-v3-205EA6?style=flat-square)](https://mdxjs.com/)
 [![Theme: Starlight Flexoki](https://img.shields.io/badge/theme-Starlight%20Flexoki-BC5215?style=flat-square)](https://delucis.github.io/starlight-theme-flexoki/)
 
-**Zero-config local browser preview for `.mdx` and `.md` files and directories.**
+**Zero-config local browser preview for `.mdx` and `.md` files and directories, styled with the Starlight Flexoki theme.**
 
-Point `mdxview` at a single file, a set of files, or a directory and get an instant **Starlight Flexoki** documentation reader with built-in MDX components, crisp **Mermaid** and **D2** diagrams, Expressive Code blocks, an auto-folding file sidebar, sticky table of contents, and heading-anchored live HMR reload. No project scaffolding, no Astro/Next config, and no hardcoded inline styling inside your `.mdx` files.
-
----
-
-## Why `mdxview`?
-
-- Plain Markdown previewers (like macOS QuickLook `QLMarkdown`, `grip`, or `markserv`) cannot execute MDX v3 JSX, turning `<Tabs>`, `<Steps>`, `<CardGrid>`, and `<Aside>` into broken raw text.
-- Full documentation frameworks (Astro Starlight, Fumadocs, Docusaurus) require creating a site project before you can view a single `.mdx` spec or RFC sitting in a repo.
-- `mdxview` bridges the gap: point one CLI command at any local `.mdx` or `.md` file or folder and preview it immediately with the full Starlight Flexoki visual system.
+<p align="center">
+  <img src="assets/md-vs-mdx.svg" alt="Plain Markdown previewer versus mdxview rendering MDX with the Starlight Flexoki theme" width="100%" />
+</p>
 
 ---
 
-## Features
+## MDX (`mdxview`) vs Plain Markdown (`.md`)
 
-| Area | What you get out of the box |
-|---|---|
-| **Starlight Flexoki theme** | Warm paper light mode (`#FFFCF0`), deep ink dark mode (`#100F0F`), and 5 switchable Flexoki printing-ink accent swatches (`Cyan`, `Purple`, `Blue`, `Orange`, `Green`). |
-| **Zero-import MDX components** | Every `.mdx` file automatically receives Starlight components (`<Aside>`, `:::directives`, `<Tabs>`, `<Steps>`, `<CardGrid>`, `<Card>`, `<LinkCard>`, `<LinkButton>`, `<FileTree>`, `<Badge>`, `<Details>`) plus technical data primitives (`<MetricGrid>`, `<MetricBars>`, `<KeyAnatomy>`). |
-| **Expressive Code blocks** | Syntax highlighting (`highlight.js`), copy button, editor title frames (`title="config.json"`), terminal frames (`bash` / `frame="terminal"`), line marks (`{2,5-7}`), and inline diffs (`ins={3}` / `del={1}`). |
-| **Crisp diagrams + lightbox** | Synchronous `beautiful-mermaid` SVG rendering (orthogonal 90-degree routing, live Flexoki light/dark palettes, `Modern`/`Classic` toggle, Source view, zoomable lightbox) plus native `d2` blocks (with `Sketch` mode when the `d2` CLI is installed). |
-| **Live HMR that holds your place** | Inode-safe live reload on save (handles macOS/editor atomic temp-and-rename saves), **heading-anchored scroll restoration** (stays locked to the section you are reading even when lines are inserted above), and persisted `<Details>` and `<Tabs>` state across saves. |
-| **Smart navigation** | Auto-folding left sidebar folders with file-count pills (only the active file's folder chain opens automatically), instant file filter, sticky right-hand TOC with scroll spy, frontmatter Metadata drawer, Raw Source toggle, and clickable relative links across your git repo. |
-| **Bundled AI Agent Skill** | Includes [`skills/scannable-mdx/SKILL.md`](skills/scannable-mdx/SKILL.md) so coding agents (Claude Code, Antigravity, Codex, Cursor, etc.) write clean, structured MDX v3 with zero inline theming. |
+| Capability | Plain Markdown (`.md`) | MDX in `mdxview` (`.mdx`) |
+|---|---|---|
+| **Visual hierarchy** | One long monochrome column (an unformatted newspaper wall of text) | 3-pane Starlight Flexoki reader with light/dark themes, 5 printing-ink accents, and sticky `On this page` TOC |
+| **Structured components** | Flat bullet lists and blockquotes only; raw JSX tags render as broken text | Zero-import `<Aside>`, `:::directives`, `<MetricGrid>`, `<CardGrid>`, `<Steps>`, `<Tabs syncKey>`, `<FileTree>`, `<Badge>`, `<Details>`, `<MetricBars>`, `<KeyAnatomy>` |
+| **Diagrams** | Often unrendered fenced text (` ```mermaid `) or cramped static images | Synchronous `beautiful-mermaid` orthogonal SVG (with `Modern`/`Classic`, `Source`, and zoomable lightbox) plus native `d2` (`Sketch` mode) |
+| **Code blocks** | Plain monospace boxes with no file context or diff cues | Expressive Code blocks with editor title bars (`title="config.json"`), terminal frames, Copy button, line highlights (`{2,5-7}`), and `ins`/`del` diffs |
+| **Multi-mode specs** | Repeats the same section twice for Production vs Local or REST vs gRPC | Interactive `<Tabs syncKey="mode">` that synchronise across the entire page and persist across reloads |
+| **Dense reference detail** | Wide unreadable tables or 800-line scrolling walls | Crisp summary tables paired with collapsible `<Details>` drawers that stay open across saves |
+| **Live editing experience** | Manual refresh or scroll jumps back to top on reload | Inode-safe live HMR on save (handles atomic temp-and-rename saves) with **heading-anchored scroll restoration** |
+| **AI agent friendliness** | Unstructured prose; agents must scan whole files to find targets or decisions | YAML frontmatter + clean semantic tags + bundled [`scannable-mdx`](skills/scannable-mdx/SKILL.md) skill with zero inline CSS or theme boilerplate |
+| **Portability in Git** | Plain text, diffs cleanly in Git | Still plain text, diffs cleanly in Git, zero HTML export step required |
 
 ---
 
-## Quick Start
+## Why I Built This
+
+Technical specifications, architecture guidelines, and RFCs have two audiences now: **humans who need to scan, understand, and review complex systems**, and **AI coding agents that read and maintain those docs in Git**.
+
+Plain Markdown (`.md`) breaks down once a document grows past a couple hundred lines. Everything flattens into a wall of grey text, long tables overflow, diagrams stay trapped in text blocks, and comparing two deployment modes forces repetition. Converting `.md` into throwaway `.html` files makes docs nicer for humans to look at, but turns them into noisy, unmaintainable blobs that ruin Git diffs and waste agent context.
+
+**MDX v3** solves the format problem: you keep clean, readable plain text in Git while gaining structured components (`<Tabs>`, `<Steps>`, `<CardGrid>`, `<MetricGrid>`, `<Aside>`, `<Details>`). The missing piece was a **local viewer**:
+
+- Local previewers like macOS QuickLook (`QLMarkdown`), `grip`, and `markserv` only understand plain Markdown and break completely on MDX JSX.
+- Full documentation frameworks like Astro Starlight, Docusaurus, and Fumadocs look great, but require scaffolding and configuring an entire web project just to read one `.mdx` file sitting in a folder.
+- Defining custom styled React helpers inside every `.mdx` file defeats the point of clean documentation.
+
+**`mdxview`** fills that gap: one zero-config CLI that points at any local `.mdx` or `.md` file or directory, injects the full **Starlight Flexoki** component set globally with zero inline styling in your documents, renders crisp Mermaid and D2 diagrams with a zoomable lightbox, and reloads live on save without losing your place.
+
+---
+
+## How to Use It
+
+### 1. Install
 
 Requires **Node.js 20+**.
 
@@ -48,28 +62,26 @@ npm link             # optional: exposes `mdxview` globally (or: pnpm link --glo
 
 *(Optional)* For ` ```d2 ` diagram blocks, install the [D2 CLI](https://d2lang.com/) (for example `brew install d2` on macOS). All ` ```mermaid ` diagrams work out of the box with zero extra binaries.
 
----
-
-## CLI Usage
+### 2. Preview files or directories
 
 ```bash
-# Single file (Files sidebar shows only that file; ../ relative links still resolve)
+# Preview a single file (Files sidebar lists only that file; ../ links still resolve)
 mdxview ./docs/architecture.mdx
 
-# Multiple specific files
+# Preview specific files only
 mdxview ./docs/api.mdx ./docs/security.mdx
 
-# Browse an entire directory tree (subfolders auto-fold with file counts)
+# Browse an entire directory tree (folders auto-fold with file-count pills)
 mdxview ./docs
 
 # Browse only top-level .mdx files (hide sibling .md files and subfolders)
 mdxview ./docs --mdx-only --shallow
 
-# Custom port, without opening a browser tab automatically
+# Choose a custom port or skip auto-opening the browser
 mdxview ./docs/architecture.mdx --port 4200 --no-open
 ```
 
-### CLI Options
+### 3. CLI options
 
 | Option | Default | Description |
 |---|---|---|
@@ -82,126 +94,49 @@ mdxview ./docs/architecture.mdx --port 4200 --no-open
 | `-v, --version` | | Print version |
 | `-h, --help` | | Print help |
 
----
+### 4. Write MDX with zero imports and zero inline styles
 
-## Built-in Starlight Flexoki MDX Components
+Every `.mdx` file automatically receives the full Starlight Flexoki component library globally:
 
-Every `.mdx` document receives these components globally with **zero imports and zero inline styles**.
-
-### Asides & Starlight Directives
-
-Use `<Aside type="note | tip | caution | danger" title="...">` or Markdown container directives:
-
-```mdx
-:::tip[Keyboard Shortcut]
-Press `Esc` to close the expanded diagram lightbox.
-:::
-
-<Aside type="caution" title="Breaking Change">
-Legacy tokens expire after 24 hours.
-</Aside>
-```
-
-Plain `.md` GitHub alerts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) are also converted automatically into Flexoki Asides.
-
-### Expressive Code Blocks
+- **Asides & directives:** `<Aside type="note | tip | caution | danger" title="...">` or `:::note[Title]` / `:::tip` / `:::caution` / `:::danger` (plus GitHub `> [!IMPORTANT]` alerts in `.md`).
+- **Expressive Code blocks:** fenced code with `title="config.json"`, terminal frames (`bash` or `frame="terminal"`), line marks (`{2,5-7}` / `mark={3}`), and diffs (`ins={3}` / `del={1}`).
+- **Tabs & Steps:** `<Tabs syncKey="...">` + `<TabItem label="...">` and `<Steps>` numbered timelines.
+- **Cards & links:** `<CardGrid cols={2 | 3} stagger>`, `<Card title icon badge href>`, `<LinkCard title description href />`, and `<LinkButton href variant="primary | secondary | minimal">`.
+- **File trees, badges & drawers:** `<FileTree>`, `<Badge text variant size />`, and `<Details summary badge defaultOpen>`.
+- **Technical data primitives:** `<MetricGrid>` + `<Metric>`, `<MetricBars>` + `<BarRow>`, and `<KeyAnatomy>`.
+- **Diagrams:** ` ```mermaid ` (`beautiful-mermaid` with `Modern`/`Classic`, `Source`, and zoomable lightbox) and ` ```d2 ` (`d2` CLI with `Sketch` mode and lightbox).
 
 ````mdx
-```json title="config.json (production defaults)" {3} ins={4} del={2}
+---
+title: "Edge Cache & Sync Gateway"
+status: reference-guide
+updated: 2026-12-20
+---
+
+# Edge Cache & Sync Gateway
+
+<Aside type="note" title="Executive Summary">
+
+Stateless edge checks auth, GCRA limits, and policy before routing events to durable per-actor SQLite logs.
+
+</Aside>
+
+<MetricGrid>
+  <Metric label="Cold Wake (p95)" value="79 ms" target="≤ 100 ms" status="Met" variant="success" />
+  <Metric label="NVMe Cache Hit" value="0.87 ms" target="≤ 5 ms" status="Fast" variant="tip" />
+</MetricGrid>
+
+```json title="config.json" del={2} ins={3}
 {
-  "timeoutMs": 5000,
-  "maxRetries": 5,
-  "backoff": "exponential"
+  "cacheTtlMs": 30000,
+  "cacheTtlMs": 5000, "failClosed": true
 }
 ```
 ````
 
-Fenced `bash`, `sh`, `zsh`, `shell`, and `console` blocks (or any fence with `frame="terminal"`) automatically render inside a terminal frame.
+### 5. Use with AI coding agents (`scannable-mdx` skill)
 
-### Tabs, Steps, Cards, File Trees, Badges & Drawers
-
-```mdx
-<Tabs syncKey="mode">
-<TabItem label="Production">
-
-Runs across 3 availability zones with mutual TLS.
-
-</TabItem>
-<TabItem label="Local">
-
-Runs on `127.0.0.1` backed by local SQLite.
-
-</TabItem>
-</Tabs>
-
-<Steps>
-
-1. **Authenticate:** Verify caller identity and derive tenant scope.
-2. **Commit:** Write deduplication and event rows in one atomic transaction.
-
-</Steps>
-
-<CardGrid cols={2}>
-<Card title="Architecture" icon="layers" badge="§1" variant="note" href="#1-architecture">
-
-Jump straight to system boundaries and deployment topology.
-
-</Card>
-<LinkCard title="Security Model" description="Threat model and isolation controls." href="./security.mdx" />
-</CardGrid>
-
-<FileTree>
-
-- service/
-  - **config.json**
-  - `storage/{tenant_id}/`
-    - state.db
-
-</FileTree>
-
-<Details summary="Edge Cases" badge="Reference" variant="neutral">
-
-Detailed protocol edge cases stay tucked cleanly out of the main flow.
-
-</Details>
-```
-
-### Technical Data Primitives (`<MetricGrid>`, `<MetricBars>`, `<KeyAnatomy>`)
-
-```mdx
-<MetricGrid>
-  <Metric label="Cold Start (p95)" value="79 ms" target="≤ 100 ms" status="Met" variant="success" note="Single-node baseline." />
-  <Metric label="Duplicate Writes" value="0 / 10,000" target="0" status="Met" variant="success" note="Under injected crashes." />
-</MetricGrid>
-
-<MetricBars title="Latency Budget (p95)" subtitle="Measured vs 100 ms ceiling">
-  <BarRow label="Edge rate check" value="1.5 ms" pct={2} variant="success" />
-  <BarRow label="WAL commit" value="5.8 ms" pct={6} variant="note" />
-  <BarRow label="End-to-end ceiling" value="100 ms" pct={100} variant="danger" />
-</MetricBars>
-
-<KeyAnatomy
-  title="Composite Routing Key"
-  parts={[
-    { owner: "Edge", field: "env", example: "prod", variant: "note" },
-    { owner: "Edge", field: "tenant_id", example: "org_42", variant: "tip" },
-    { owner: "Service", field: "entity_id", example: "ord_9f1a", variant: "success" },
-  ]}
-  caption="Every storage partition derives its prefix at the boundary."
-/>
-```
-
-### Diagrams (`mermaid` & `d2`)
-
-Fenced `mermaid` blocks render synchronously via `beautiful-mermaid` with live Flexoki light/dark palettes, a `Modern`/`Classic` engine toggle, raw `Source` view, `Copy`, and a zoomable `Expand` lightbox. Fenced `d2` blocks render through the local `d2` CLI with a `Sketch` toggle and lightbox.
-
----
-
-## Using with AI Coding Agents (`scannable-mdx` Skill)
-
-This repository bundles the [`scannable-mdx`](skills/scannable-mdx/SKILL.md) skill following the [Agent Skills](https://agentskills.io/) specification so your coding agent writes clean, structured MDX v3 with zero inline theming or MDX syntax bugs.
-
-### Install the skill
+This repository includes [`skills/scannable-mdx/SKILL.md`](skills/scannable-mdx/SKILL.md) following the [Agent Skills](https://agentskills.io/) specification so coding agents author clean, structured `.mdx` docs without inline theming or MDX syntax pitfalls.
 
 ```bash
 # Standard Agent Skills / Antigravity / Codex global path
@@ -213,31 +148,23 @@ mkdir -p ~/.claude/skills
 ln -sfn ~/.agents/skills/scannable-mdx ~/.claude/skills/scannable-mdx
 ```
 
-### Showcase prompt for your AI agent
-
-Once installed, try pasting this prompt to your AI agent:
+**Try this showcase prompt with your AI agent:**
 
 > Read the `scannable-mdx` skill and generate a comprehensive, 600+ line `.mdx` technical reference guide on a topic I am interested in, using the full Starlight Flexoki element set (`<Aside>`, `<MetricGrid>`, `<CardGrid>`, `<KeyAnatomy>`, `<MetricBars>`, `<Tabs syncKey>`, `<Steps>`, Expressive Code blocks with diffs, `<FileTree>`, `<Badge>`, `<Details>`, and 3+ Mermaid diagrams with zero inline theming). Then launch `mdxview` on the file so I can explore it in my browser.
 
----
-
-## Programmatic Node API
-
-`mdxview` can also be embedded in custom dev scripts or tools:
+### 6. Programmatic Node API
 
 ```js
 import { startMdxView, createMdxViewServer } from 'mdxview';
 
-// Start and open the browser
+// Start and open in browser
 const instance = await startMdxView({
   target: './docs/architecture.mdx',
   port: 4173,
   open: true,
 });
 
-console.log(`Previewing at ${instance.url}`);
-
-// Or create a server for a filtered directory without opening a browser
+// Or run a filtered directory server programmatically
 const server = await createMdxViewServer({
   target: './docs',
   mdxOnly: true,
@@ -245,7 +172,6 @@ const server = await createMdxViewServer({
   port: 4174,
 });
 
-// Later:
 await server.close();
 ```
 
