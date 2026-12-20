@@ -518,10 +518,126 @@ function DiagramFrame({ label, code, svg, error, extraButtons }) {
 
 let mermaidRenderCounter = 0;
 
+const FLEXOKI_EDGE_PALETTE = {
+  light: ['#24837B', '#205EA6', '#BC5215', '#5E409D', '#66800B', '#A02F6F', '#AD8301', '#AF3029'],
+  dark:  ['#3AA99F', '#4385BE', '#DA702C', '#8B7EC8', '#879A39', '#CE5D97', '#D0A215', '#D14D41'],
+};
+
+/**
+ * Recolour default connecting edges, arrowheads, and matching edge-label borders
+ * in beautiful-mermaid SVGs using the 8-colour Flexoki ink palette.
+ * Respects any explicit `linkStyle` colours written by the author.
+ */
+function colorizeMermaidSvg(svg, theme, uid) {
+  if (!svg) return svg;
+  const colors = FLEXOKI_EDGE_PALETTE[theme === 'dark' ? 'dark' : 'light'];
+  const usedArrow = new Set();
+  const usedArrowStart = new Set();
+  const usedSeq = new Set();
+  const usedSeqOpen = new Set();
+
+  let out = svg;
+
+  // 1. Flowchart / state / class edges (<polyline class="edge" ...>)
+  const labelQueues = new Map();
+  let edgeIdx = 0;
+  out = out.replace(/<polyline\b[^>]*\bclass="edge"[^>]*>/g, (tag) => {
+    if (!tag.includes('stroke="var(--_line)"')) return tag;
+    const ci = edgeIdx % colors.length;
+    const color = colors[ci];
+    edgeIdx += 1;
+
+    const from = tag.match(/\bdata-from="([^"]*)"/)?.[1] ?? '';
+    const to = tag.match(/\bdata-to="([^"]*)"/)?.[1] ?? '';
+    const label = tag.match(/\bdata-label="([^"]*)"/)?.[1] ?? '';
+    const key = `${from}\0${to}\0${label}`;
+    if (!labelQueues.has(key)) labelQueues.set(key, []);
+    labelQueues.get(key).push(color);
+
+    let next = tag
+      .replace('stroke="var(--_line)"', `stroke="${color}"`)
+      .replace('stroke-width="1"', 'stroke-width="1.5"');
+
+    if (next.includes('marker-end="url(#arrowhead)"')) {
+      usedArrow.add(ci);
+      next = next.replace('marker-end="url(#arrowhead)"', `marker-end="url(#mv-arr-${uid}-${ci})"`);
+    }
+    if (next.includes('marker-start="url(#arrowhead-start)"')) {
+      usedArrowStart.add(ci);
+      next = next.replace('marker-start="url(#arrowhead-start)"', `marker-start="url(#mv-arrs-${uid}-${ci})"`);
+    }
+    return next;
+  });
+
+  // Match flowchart edge-label pills to their wire colour
+  if (labelQueues.size > 0) {
+    out = out.replace(/<g\b[^>]*\bclass="edge-label"[^>]*>[\s\S]*?<\/g>/g, (group) => {
+      const from = group.match(/\bdata-from="([^"]*)"/)?.[1] ?? '';
+      const to = group.match(/\bdata-to="([^"]*)"/)?.[1] ?? '';
+      const label = group.match(/\bdata-label="([^"]*)"/)?.[1] ?? '';
+      const q = labelQueues.get(`${from}\0${to}\0${label}`);
+      if (!q || q.length === 0) return group;
+      const color = q.shift();
+      return group.replace('stroke="var(--_inner-stroke)"', `stroke="${color}"`);
+    });
+  }
+
+  // 2. Sequence diagram messages (<g class="message" ...>), coloured by sender actor
+  const senderColorIdx = new Map();
+  out = out.replace(/<g\b[^>]*\bclass="message"[^>]*>[\s\S]*?<\/g>/g, (group) => {
+    if (!group.includes('stroke="var(--_line)"')) return group;
+    const from = group.match(/\bdata-from="([^"]*)"/)?.[1] ?? '';
+    if (!senderColorIdx.has(from)) {
+      senderColorIdx.set(from, senderColorIdx.size % colors.length);
+    }
+    const ci = senderColorIdx.get(from);
+    const color = colors[ci];
+
+    let next = group
+      .replace('stroke="var(--_line)"', `stroke="${color}"`)
+      .replace('stroke-width="1"', 'stroke-width="1.4"');
+
+    if (next.includes('marker-end="url(#seq-arrow)"')) {
+      usedSeq.add(ci);
+      next = next.replace('marker-end="url(#seq-arrow)"', `marker-end="url(#mv-seq-${uid}-${ci})"`);
+    }
+    if (next.includes('marker-end="url(#seq-arrow-open)"')) {
+      usedSeqOpen.add(ci);
+      next = next.replace('marker-end="url(#seq-arrow-open)"', `marker-end="url(#mv-seqo-${uid}-${ci})"`);
+    }
+    return next;
+  });
+
+  // Inject only the coloured markers actually referenced
+  const markers = [];
+  for (const ci of usedArrow) {
+    const c = colors[ci];
+    markers.push(`<marker id="mv-arr-${uid}-${ci}" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0, 8 2.5, 0 5" fill="${c}" stroke="${c}" stroke-width="0.75" stroke-linejoin="round" /></marker>`);
+  }
+  for (const ci of usedArrowStart) {
+    const c = colors[ci];
+    markers.push(`<marker id="mv-arrs-${uid}-${ci}" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse"><polygon points="8 0, 0 2.5, 8 5" fill="${c}" stroke="${c}" stroke-width="0.75" stroke-linejoin="round" /></marker>`);
+  }
+  for (const ci of usedSeq) {
+    const c = colors[ci];
+    markers.push(`<marker id="mv-seq-${uid}-${ci}" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse"><polygon points="0 0, 8 2.5, 0 5" fill="${c}" /></marker>`);
+  }
+  for (const ci of usedSeqOpen) {
+    const c = colors[ci];
+    markers.push(`<marker id="mv-seqo-${uid}-${ci}" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse"><polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="${c}" stroke-width="1.2" /></marker>`);
+  }
+
+  if (markers.length > 0 && out.includes('</defs>')) {
+    out = out.replace('</defs>', `${markers.join('')}</defs>`);
+  }
+  return out;
+}
+
 function MermaidBlock({ code }) {
   const { theme, accent } = useContext(ViewerContext);
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [engine, setEngine] = useState('modern');
+  const [colorEdges, setColorEdges] = useState(true);
   const [classicSvg, setClassicSvg] = useState('');
   const [classicErr, setClassicErr] = useState(null);
 
@@ -533,11 +649,13 @@ function MermaidBlock({ code }) {
         theme === 'dark'
           ? { bg: '#100F0F', fg: '#CECDC3', line: '#878580', accent: accentHex, muted: '#878580', surface: '#1C1B1A', border: '#403E3C', padding: 36, font: '-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif' }
           : { bg: '#FFFCF0', fg: '#100F0F', line: '#6F6E69', accent: accentHex, muted: '#6F6E69', surface: '#F2F0E5', border: '#CECDC3', padding: 36, font: '-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif' };
-      return { svg: renderMermaidSVG(code.trim(), palette), error: null };
+      const rawSvg = renderMermaidSVG(code.trim(), palette);
+      const svg = colorEdges ? colorizeMermaidSvg(rawSvg, theme, reactId) : rawSvg;
+      return { svg, error: null };
     } catch (err) {
       return { svg: '', error: err?.message || String(err) };
     }
-  }, [code, theme, accentHex]);
+  }, [code, theme, accentHex, colorEdges, reactId]);
 
   const effectiveEngine = engine === 'modern' && !modernResult.error ? 'modern' : 'classic';
 
@@ -585,9 +703,21 @@ function MermaidBlock({ code }) {
       error={effectiveEngine === 'modern' ? modernResult.error : classicErr}
       extraButtons={
         !modernResult.error && (
-          <button type="button" className="mv-btn" onClick={() => setEngine((e) => (e === 'modern' ? 'classic' : 'modern'))}>
-            {engine === 'modern' ? 'Classic' : 'Modern'}
-          </button>
+          <>
+            {effectiveEngine === 'modern' && (
+              <button
+                type="button"
+                className={`mv-btn ${colorEdges ? 'active' : ''}`}
+                title="Toggle multi-colour connecting edges"
+                onClick={() => setColorEdges((v) => !v)}
+              >
+                {colorEdges ? 'Color lines' : 'Mono lines'}
+              </button>
+            )}
+            <button type="button" className="mv-btn" onClick={() => setEngine((e) => (e === 'modern' ? 'classic' : 'modern'))}>
+              {engine === 'modern' ? 'Classic' : 'Modern'}
+            </button>
+          </>
         )
       }
     />
