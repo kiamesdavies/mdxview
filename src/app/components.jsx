@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useId, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { renderMermaidSVG } from 'beautiful-mermaid';
 import mermaid from 'mermaid';
 import hljs from 'highlight.js/lib/common';
@@ -394,11 +394,32 @@ export function KeyAnatomy({ title, parts, caption }) {
 
 /* ── 3. Interactive Diagram Frames (beautiful-mermaid & D2) ─────────────── */
 
+function parseSvgDimensions(svg) {
+  if (!svg) return null;
+  const openTag = svg.match(/<svg\b[^>]*>/i)?.[0] || '';
+  const vb = openTag.match(/\bviewBox=["']\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+  if (vb) {
+    const width = Number(vb[1]);
+    const height = Number(vb[2]);
+    if (width > 0 && height > 0) return { width, height };
+  }
+  const wm = openTag.match(/\bwidth=["']([\d.]+)(?:px)?["']/i);
+  const hm = openTag.match(/\bheight=["']([\d.]+)(?:px)?["']/i);
+  if (wm && hm) {
+    const width = Number(wm[1]);
+    const height = Number(hm[1]);
+    if (width > 0 && height > 0) return { width, height };
+  }
+  return null;
+}
+
 function DiagramFrame({ label, code, svg, error, extraButtons }) {
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [copied, setCopied] = useState(false);
+  const bodyRef = useRef(null);
+  const dims = useMemo(() => parseSvgDimensions(svg), [svg]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -414,6 +435,29 @@ function DiagramFrame({ label, code, svg, error, extraButtons }) {
       setTimeout(() => setCopied(false), 1500);
     } catch { /* ignore */ }
   };
+
+  const fitToViewport = () => {
+    const el = bodyRef.current;
+    if (!el || !dims) {
+      setZoom(1);
+      return;
+    }
+    const availW = Math.max(120, el.clientWidth - 56);
+    const availH = Math.max(120, el.clientHeight - 56);
+    const next = Math.min(1, availW / dims.width, availH / dims.height);
+    setZoom(Math.max(0.2, Math.min(3, Number(next.toFixed(2)))));
+    el.scrollTo({ left: 0, top: 0 });
+  };
+
+  const canvasStyle = dims
+    ? {
+        width: `${Math.round(dims.width * zoom)}px`,
+        height: `${Math.round(dims.height * zoom)}px`,
+      }
+    : {
+        transform: `scale(${zoom})`,
+        transformOrigin: 'top left',
+      };
 
   return (
     <>
@@ -453,15 +497,18 @@ function DiagramFrame({ label, code, svg, error, extraButtons }) {
           <div className="mv-lightbox-bar" onClick={(e) => e.stopPropagation()}>
             <span>{label}</span>
             <div className="mv-mermaid-actions">
-              <button type="button" className="mv-btn" onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))))}>-</button>
+              <button type="button" className="mv-btn" onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.2).toFixed(2))))}>-</button>
               <span className="mono" style={{ fontSize: '0.78rem', minWidth: '46px', textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
-              <button type="button" className="mv-btn" onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.2).toFixed(2))))}>+</button>
-              <button type="button" className="mv-btn" onClick={() => setZoom(1)}>Reset</button>
+              <button type="button" className="mv-btn" onClick={() => setZoom((z) => Math.min(3, Number((z + 0.2).toFixed(2))))}>+</button>
+              <button type="button" className="mv-btn" onClick={fitToViewport}>Fit</button>
+              <button type="button" className="mv-btn" onClick={() => { setZoom(1); bodyRef.current?.scrollTo({ left: 0, top: 0 }); }}>Reset</button>
               <button type="button" className="mv-btn" onClick={() => setExpanded(false)}>Close (Esc)</button>
             </div>
           </div>
-          <div className="mv-lightbox-body" onClick={(e) => e.stopPropagation()}>
-            <div className="mv-lightbox-inner" style={{ transform: `scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }} />
+          <div ref={bodyRef} className="mv-lightbox-body" onClick={(e) => e.stopPropagation()}>
+            <div className="mv-lightbox-viewport">
+              <div className="mv-lightbox-canvas" style={canvasStyle} dangerouslySetInnerHTML={{ __html: svg }} />
+            </div>
           </div>
         </div>
       )}
