@@ -1,11 +1,79 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, statSync, watch as fsWatch } from 'node:fs';
-import { basename, dirname, extname, relative } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch as fsWatch, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import { compileDocument } from './compile.js';
 import { findFirstDoc, isDocFile, resolveSafePath, scanDocTree, toPosixPath } from './scanner.js';
 
 const VIRTUAL_PREFIX = '/@mdxview/doc/';
 const RESOLVED_PREFIX = '\0mdxview:doc:';
+const VALID_THEMES = new Set(['light', 'dark']);
+const VALID_ACCENTS = new Set(['cyan', 'purple', 'blue', 'orange', 'green']);
+
+function getSettingsPath() {
+  if (process.env.MDXVIEW_SETTINGS_PATH) {
+    return process.env.MDXVIEW_SETTINGS_PATH;
+  }
+  const configRoot = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  return join(configRoot, 'mdxview', 'settings.json');
+}
+
+function sanitizeSettingsPatch(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const clean = {};
+  if (typeof input.theme === 'string' && VALID_THEMES.has(input.theme)) {
+    clean.theme = input.theme;
+  }
+  if (typeof input.accent === 'string' && VALID_ACCENTS.has(input.accent)) {
+    clean.accent = input.accent;
+  }
+  if (typeof input.wide === 'boolean') {
+    clean.wide = input.wide;
+  }
+  if (typeof input.showFrontmatter === 'boolean') {
+    clean.showFrontmatter = input.showFrontmatter;
+  }
+  if (typeof input.sidebarOpen === 'boolean') {
+    clean.sidebarOpen = input.sidebarOpen;
+  }
+  if (input.syncedTabs && typeof input.syncedTabs === 'object' && !Array.isArray(input.syncedTabs)) {
+    const tabs = {};
+    for (const [k, v] of Object.entries(input.syncedTabs).slice(0, 100)) {
+      if (typeof k === 'string' && typeof v === 'string') {
+        tabs[k] = v;
+      }
+    }
+    clean.syncedTabs = tabs;
+  }
+  return clean;
+}
+
+function readPersistedSettings() {
+  const file = getSettingsPath();
+  try {
+    if (!existsSync(file)) return {};
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    return sanitizeSettingsPatch(parsed);
+  } catch {
+    return {};
+  }
+}
+
+function writePersistedSettings(patch) {
+  const clean = sanitizeSettingsPatch(patch);
+  const current = readPersistedSettings();
+  const next = { ...current, ...clean };
+  const file = getSettingsPath();
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    renameSync(tmp, file);
+  } catch {
+    // Non-fatal on read-only environments
+  }
+  return next;
+}
 
 const MIME_TYPES = {
   '.png': 'image/png',
@@ -107,6 +175,7 @@ export function createMdxViewPlugin(ctx) {
       sidebarRel: toPosixPath(relative(ctx.rootDir, ctx.sidebarDir)) || '.',
       initialPath,
       tree,
+      settings: readPersistedSettings(),
     };
   }
 
@@ -172,6 +241,41 @@ export function createMdxViewPlugin(ctx) {
             res.end(JSON.stringify({ error: err.message }));
           }
           return;
+        }
+
+        if (url.pathname === '/__mdxview/settings') {
+          if (req.method === 'GET') {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(JSON.stringify(readPersistedSettings()));
+            return;
+          }
+          if (req.method === 'POST') {
+            let body = '';
+            let overflow = false;
+            req.on('data', (chunk) => {
+              body += chunk;
+              if (body.length > 65536) overflow = true;
+            });
+            req.on('end', () => {
+              if (overflow) {
+                res.statusCode = 413;
+                res.end(JSON.stringify({ error: 'Settings payload too large' }));
+                return;
+              }
+              try {
+                const patch = JSON.parse(body || '{}');
+                const saved = writePersistedSettings(patch);
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                res.setHeader('Cache-Control', 'no-store');
+                res.end(JSON.stringify(saved));
+              } catch (err) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: err.message }));
+              }
+            });
+            return;
+          }
         }
 
         if (url.pathname === '/__mdxview/raw') {

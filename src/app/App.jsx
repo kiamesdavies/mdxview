@@ -191,6 +191,37 @@ function getInitialSyncedTabs() {
   }
 }
 
+function getInitialBool(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
+function persistSettingsPatch(patch) {
+  try {
+    if (typeof patch.theme === 'string') localStorage.setItem('mdxview:theme', patch.theme);
+    if (typeof patch.accent === 'string') localStorage.setItem('mdxview:accent', patch.accent);
+    if (typeof patch.wide === 'boolean') localStorage.setItem('mdxview:wide', String(patch.wide));
+    if (typeof patch.showFrontmatter === 'boolean') localStorage.setItem('mdxview:frontmatter', String(patch.showFrontmatter));
+    if (typeof patch.sidebarOpen === 'boolean') localStorage.setItem('mdxview:sidebar', String(patch.sidebarOpen));
+    if (patch.syncedTabs && typeof patch.syncedTabs === 'object') {
+      localStorage.setItem('mdxview:tabs', JSON.stringify(patch.syncedTabs));
+    }
+  } catch {
+    // ignore
+  }
+  fetch('/__mdxview/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  }).catch(() => {});
+}
+
 function getFileFromUrl() {
   const params = new URLSearchParams(window.location.search);
   return params.get('file') || null;
@@ -240,12 +271,12 @@ export default function App() {
   const [syncedTabs, setSyncedTabs] = useState(getInitialSyncedTabs);
   const [localTabs, setLocalTabs] = useState({});
   const [detailsState, setDetailsState] = useState({});
-  const [wide, setWide] = useState(false);
+  const [wide, setWide] = useState(() => getInitialBool('mdxview:wide', false));
   const [manifest, setManifest] = useState(null);
   const [currentPath, setCurrentPath] = useState(getFileFromUrl);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => getInitialBool('mdxview:sidebar', true));
   const [search, setSearch] = useState('');
-  const [showFrontmatter, setShowFrontmatter] = useState(false);
+  const [showFrontmatter, setShowFrontmatter] = useState(() => getInitialBool('mdxview:frontmatter', false));
   const [showRaw, setShowRaw] = useState(false);
   const [rawText, setRawText] = useState('');
 
@@ -274,13 +305,35 @@ export default function App() {
     }
   }, [theme, accent]);
 
-  // Load manifest
+  // Load manifest and hydrate persisted cross-port settings (~/.config/mdxview/settings.json)
   const loadManifest = useCallback(async () => {
     const res = await fetch('/__mdxview/manifest', { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to load manifest (${res.status})`);
     const data = await res.json();
     setManifest(data);
-    setSidebarOpen((prev) => (data.mode === 'file' ? false : prev));
+    const saved = data.settings || {};
+    if (saved.theme === 'light' || saved.theme === 'dark') {
+      setTheme(saved.theme);
+    }
+    if (typeof saved.accent === 'string' && FLEXOKI_ACCENTS[saved.accent]) {
+      setAccent(saved.accent);
+    }
+    if (typeof saved.wide === 'boolean') {
+      setWide(saved.wide);
+      try { localStorage.setItem('mdxview:wide', String(saved.wide)); } catch { /* ignore */ }
+    }
+    if (typeof saved.showFrontmatter === 'boolean') {
+      setShowFrontmatter(saved.showFrontmatter);
+      try { localStorage.setItem('mdxview:frontmatter', String(saved.showFrontmatter)); } catch { /* ignore */ }
+    }
+    if (saved.syncedTabs && typeof saved.syncedTabs === 'object') {
+      setSyncedTabs(saved.syncedTabs);
+      try { localStorage.setItem('mdxview:tabs', JSON.stringify(saved.syncedTabs)); } catch { /* ignore */ }
+    }
+    setSidebarOpen((prev) => {
+      if (data.mode === 'file') return false;
+      return typeof saved.sidebarOpen === 'boolean' ? saved.sidebarOpen : prev;
+    });
     setCurrentPath((cur) => cur || data.initialPath || null);
   }, []);
 
@@ -437,14 +490,49 @@ export default function App() {
   const setSyncedTab = useCallback((key, value) => {
     setSyncedTabs((prev) => {
       const next = { ...prev, [key]: value };
-      try {
-        localStorage.setItem('mdxview:tabs', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      persistSettingsPatch({ syncedTabs: next });
       return next;
     });
   }, []);
+
+  const toggleWide = useCallback(() => {
+    setWide((v) => {
+      const next = !v;
+      persistSettingsPatch({ wide: next });
+      return next;
+    });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next = t === 'dark' ? 'light' : 'dark';
+      persistSettingsPatch({ theme: next });
+      return next;
+    });
+  }, []);
+
+  const selectAccent = useCallback((key) => {
+    setAccent(key);
+    persistSettingsPatch({ accent: key });
+  }, []);
+
+  const toggleFrontmatter = useCallback(() => {
+    setShowFrontmatter((v) => {
+      const next = !v;
+      persistSettingsPatch({ showFrontmatter: next });
+      return next;
+    });
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((v) => {
+      const next = !v;
+      if (manifest?.mode !== 'file') {
+        persistSettingsPatch({ sidebarOpen: next });
+      }
+      return next;
+    });
+  }, [manifest?.mode]);
 
   const setLocalTab = useCallback((key, value) => {
     setLocalTabs((prev) => (prev[key] === value ? prev : { ...prev, [key]: value }));
@@ -490,7 +578,7 @@ export default function App() {
             <button
               type="button"
               className={`mv-btn ${sidebarOpen ? 'active' : ''}`}
-              onClick={() => setSidebarOpen((v) => !v)}
+              onClick={toggleSidebar}
               title="Toggle file sidebar"
             >
               Files
@@ -517,7 +605,7 @@ export default function App() {
                     title={`Flexoki ${info.label}`}
                     className={`mv-swatch ${accent === key ? 'active' : ''}`}
                     style={{ background: info[theme] }}
-                    onClick={() => setAccent(key)}
+                    onClick={() => selectAccent(key)}
                   />
                 );
               })}
@@ -526,7 +614,7 @@ export default function App() {
               <button
                 type="button"
                 className={`mv-btn ${showFrontmatter ? 'active' : ''}`}
-                onClick={() => setShowFrontmatter((v) => !v)}
+                onClick={toggleFrontmatter}
               >
                 Metadata
               </button>
@@ -541,7 +629,7 @@ export default function App() {
             <button
               type="button"
               className={`mv-btn ${wide ? 'active' : ''}`}
-              onClick={() => setWide((v) => !v)}
+              onClick={toggleWide}
               title="Toggle wide reading layout"
             >
               {wide ? 'Standard' : 'Wide'}
@@ -549,7 +637,7 @@ export default function App() {
             <button
               type="button"
               className="mv-btn"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onClick={toggleTheme}
             >
               {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
