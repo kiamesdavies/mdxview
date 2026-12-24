@@ -124,6 +124,27 @@ mdxview ./docs --port 4200 --no-open
 
 ---
 
+## Native Viewer (Preview)
+
+[`rust/`](rust) holds a native version of the viewer. It shows the same pages with the same stylesheet, but turns each document into finished HTML itself, so there is no Vite, React or esbuild running behind the page.
+
+```bash
+npm install                                  # once: the build bundles beautiful-mermaid
+cargo build --release --manifest-path rust/Cargo.toml
+./rust/target/release/mdxview ./docs         # same options as the Node version
+./rust/target/release/mdxview --html guide.mdx > guide.html   # one self-contained page
+```
+
+What differs from the Node version:
+
+- **JavaScript in documents doesn't run.** Attributes take plain data, such as `cols={2}` or `parts={[{ owner: "app" }]}`. A computed value, an unknown component or an imported one is marked where it stands, and the rest of the page still renders.
+- **Mermaid has one engine.** `beautiful-mermaid` draws each diagram once, in a short-lived Node process, and the result is kept on disk. Diagram types it can't draw show an error; there is no classic Mermaid fallback.
+- **Raw HTML in `.md` files stays hidden**, as in the Node version.
+
+To see any difference between the two viewers on your own files, run `node rust/scripts/compare.mjs <file ...>`. Tests: `cargo test --manifest-path rust/Cargo.toml`.
+
+---
+
 ## Built-in Components
 
 Every `.mdx` file automatically receives the full Starlight Flexoki component set with **zero imports and zero inline styles**.

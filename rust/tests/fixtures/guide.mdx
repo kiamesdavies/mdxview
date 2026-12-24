@@ -1,0 +1,61 @@
+---
+title: Fixture guide
+tags: [one, two]
+count: 3
+---
+
+import { Callout } from './anything';
+
+# Fixture guide
+
+{/* A comment shows nothing. */}
+
+<Callout type="warn" title="Careful">
+Text with a line<br />break, {'a literal'} and `code`.
+</Callout>
+
+:::tip[Read `this` first]
+Inside a directive.
+:::
+
+<LinkButton href="./sub/other.mdx#part" variant="secondary">Next page</LinkButton>
+
+A [relative link](./sub/other.mdx#part), an [outside link](https://example.com), a
+[source file](../page.rs), a [reference][ref], a note[^n] and time:out stays whole.
+
+## Part
+
+<Tabs syncKey="os">
+  <TabItem label="Mac">
+    On **Mac**.
+  </TabItem>
+  <TabItem label="Linux">
+    On *Linux*.
+
+    ### Hidden heading
+  </TabItem>
+</Tabs>
+
+<Details summary="More" badge="2" defaultOpen>
+  - [x] done
+  - [ ] not done
+</Details>
+
+```ts title="a.ts" ins={2} del={1,3-4}
+const a = "<b>";
+let b = 1;
+```
+
+```mermaid
+flowchart TD
+  A[Start <now>] -->|yes| B
+```
+
+```mermaid
+nonsense here
+```
+
+## Part
+
+[ref]: https://example.com/ref "Title"
+[^n]: The note.

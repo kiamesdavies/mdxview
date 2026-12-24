@@ -1,0 +1,55 @@
+
+/* ── Additions for the native viewer (the rest is src/app/styles.css) ───── */
+
+[hidden] { display: none !important; }
+a.mv-tree-file { text-decoration: none; }
+.mv-hidden-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mv-notice { color: var(--ink-muted); padding: 32px 0; }
+.mv-problem {
+  display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 0.82rem;
+  color: var(--bad); background: var(--bad-bg); border: 1px solid var(--tone-danger-bd);
+}
+.mv-diagram-error { color: var(--bad); font-size: 0.85rem; }
+.mv-diagram-source { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 0.82rem; background: var(--bg-code); }
+
+.mv-swatch--cyan { background: var(--fx-cyan-600); }     [data-theme='dark'] .mv-swatch--cyan { background: var(--fx-cyan-400); }
+.mv-swatch--purple { background: var(--fx-purple-600); } [data-theme='dark'] .mv-swatch--purple { background: var(--fx-purple-400); }
+.mv-swatch--blue { background: var(--fx-blue-600); }     [data-theme='dark'] .mv-swatch--blue { background: var(--fx-blue-400); }
+.mv-swatch--orange { background: var(--fx-orange-600); } [data-theme='dark'] .mv-swatch--orange { background: var(--fx-orange-400); }
+.mv-swatch--green { background: var(--fx-green-600); }   [data-theme='dark'] .mv-swatch--green { background: var(--fx-green-400); }
+
+/* Diagram colours. The drawings hold only these names, so a change of theme or
+   accent recolours them without drawing them again. */
+.mv-mmd {
+  --fg: var(--ink);
+  --_text: var(--ink);
+  --_text-sec: var(--ink-muted);
+  --_text-muted: var(--ink-muted);
+  --_text-faint: color-mix(in srgb, var(--ink) 25%, var(--bg));
+  --_line: var(--ink-muted);
+  --_arrow: var(--accent);
+  --_node-fill: var(--bg-rail);
+  --_node-stroke: var(--fx-200);
+  --_group-fill: var(--bg);
+  --_group-hdr: color-mix(in srgb, var(--ink) 5%, var(--bg));
+  --_inner-stroke: color-mix(in srgb, var(--ink) 12%, var(--bg));
+  --_key-badge: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  --mv-e0: var(--fx-cyan-600);   --mv-e1: var(--fx-blue-600);    --mv-e2: var(--fx-orange-600); --mv-e3: var(--fx-purple-600);
+  --mv-e4: var(--fx-green-600);  --mv-e5: var(--fx-magenta-600); --mv-e6: var(--fx-yellow-600); --mv-e7: var(--fx-red-600);
+  --mv-a0: var(--mv-e0); --mv-a1: var(--mv-e1); --mv-a2: var(--mv-e2); --mv-a3: var(--mv-e3);
+  --mv-a4: var(--mv-e4); --mv-a5: var(--mv-e5); --mv-a6: var(--mv-e6); --mv-a7: var(--mv-e7);
+  background: var(--bg);
+}
+.mv-mmd text { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif; }
+.mv-mmd .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
+[data-theme='dark'] .mv-mmd {
+  --_node-stroke: var(--fx-800);
+  --mv-e0: var(--fx-cyan-400);   --mv-e1: var(--fx-blue-400);    --mv-e2: var(--fx-orange-400); --mv-e3: var(--fx-purple-400);
+  --mv-e4: var(--fx-green-400);  --mv-e5: var(--fx-magenta-400); --mv-e6: var(--fx-yellow-400); --mv-e7: var(--fx-red-400);
+}
+.mv-mono .mv-mmd {
+  --mv-e0: var(--_line); --mv-e1: var(--_line); --mv-e2: var(--_line); --mv-e3: var(--_line);
+  --mv-e4: var(--_line); --mv-e5: var(--_line); --mv-e6: var(--_line); --mv-e7: var(--_line);
+  --mv-a0: var(--_arrow); --mv-a1: var(--_arrow); --mv-a2: var(--_arrow); --mv-a3: var(--_arrow);
+  --mv-a4: var(--_arrow); --mv-a5: var(--_arrow); --mv-a6: var(--_arrow); --mv-a7: var(--_arrow);
+}
